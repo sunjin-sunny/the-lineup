@@ -1,0 +1,182 @@
+/* TOP TURN 12.1: standalone extraction. This file is a trimmed copy of
+   ai-wave-lab's src/index.css — only the reset/base rules and the design
+   tokens The Lineup's own components (LineupGame.css, .project-cta,
+   .text-link, .container) actually depend on. Portfolio-wide rules
+   (section headings, the carousel, nav, footer, etc.) were intentionally
+   left behind. */
+:root {
+  --sand: #f7f2e6;
+  --sand-deep: #efe6d2;
+  --navy: #16283f;
+  --navy-soft: #35506a;
+  --ocean: #0b7a73;
+  --ocean-bright: #0fada0;
+  --ocean-pale: #8fe3d6;
+  --ocean-deep: #0a4a45;
+  --gray: #6f6a60;
+  --gray-light: #9b968c;
+  --coral: #c67857;
+  --border: rgba(22, 40, 63, 0.14);
+  --border-soft: rgba(22, 40, 63, 0.08);
+
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --container-pad: clamp(20px, 5vw, 56px);
+
+  font: 18px/1.5 var(--sans);
+  color-scheme: light;
+  color: var(--gray);
+  background: var(--sand);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  @media (max-width: 640px) {
+    font-size: 16px;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+#root {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--sans);
+  font-weight: 600;
+  color: var(--navy);
+  margin: 0;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--ocean);
+  outline-offset: 3px;
+}
+
+.container {
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding-inline: var(--container-pad);
+}
+
+/* A small uppercase text link with a turquoise underline that grows in on
+   hover/focus — reused for the game's own secondary actions (Exit
+   Session, Play/Skip Tutorial, Change Surfer). */
+.text-link {
+  position: relative;
+  display: inline-block;
+  padding-bottom: 3px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--navy-soft);
+  transition: color 0.4s ease;
+}
+
+.text-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--ocean-bright);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.text-link:hover,
+.text-link:focus-visible {
+  color: var(--ocean);
+}
+
+.text-link:hover::after,
+.text-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* Primary call-to-action button style — used by Start Session/Try Again
+   and the pose-guide's Continue button. */
+.project-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  min-height: 44px;
+
+  padding: 11px 18px;
+
+  border: 1px solid var(--ocean);
+  border-radius: 5px;
+
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+
+  text-decoration: none;
+
+  transition:
+    transform 0.25s ease,
+    background 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.project-cta:hover,
+.project-cta:focus-visible {
+  transform: translateY(-2px);
+}
+
+.project-cta--primary {
+  background: var(--ocean);
+  color: var(--sand);
+}
+
+.project-cta--primary:hover,
+.project-cta--primary:focus-visible {
+  background: var(--ocean-bright);
+  border-color: var(--ocean-bright);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
