@@ -1,5 +1,6 @@
 import LineupLeaderboard from './LineupLeaderboard'
 import type { LineupCharacter } from '../../data/lineupCharacters'
+import type { LineupCopy } from '../../data/lineupCopy'
 import type { LineupScore } from '../../lib/lineupLeaderboard'
 
 // TOP TURN 11.3D: extracted from LineupGame's `phase === 'wipeout'` JSX,
@@ -10,6 +11,10 @@ import type { LineupScore } from '../../lib/lineupLeaderboard'
 // below; this component only renders the current result and calls back
 // up. LineupLeaderboard is reused here (not re-inlined) the same way
 // LineupHUD/LineupControls are reused inside LineupStage.
+// TOP TURN 13.0A: Wipeout/Rides/Try Again/Change Surfer all stay
+// hardcoded English in both languages (brand vocabulary + explicitly
+// permitted button copy) — `leaderboardCopy` is only threaded through to
+// LineupLeaderboard, which needs its loading/empty/error fallback text.
 interface LineupWipeoutResultProps {
   character: LineupCharacter
   nickname: string
@@ -20,6 +25,7 @@ interface LineupWipeoutResultProps {
   leaderboardStatus: 'idle' | 'loading' | 'ready' | 'error'
   leaderboardEntries: LineupScore[]
   submittedScore: LineupScore | null
+  leaderboardCopy: LineupCopy['leaderboard']
 }
 
 function LineupWipeoutResult({
@@ -32,6 +38,7 @@ function LineupWipeoutResult({
   leaderboardStatus,
   leaderboardEntries,
   submittedScore,
+  leaderboardCopy,
 }: LineupWipeoutResultProps) {
   return (
     <div className="lineup-wipeout">
@@ -69,6 +76,7 @@ function LineupWipeoutResult({
         status={leaderboardStatus}
         entries={leaderboardEntries}
         submittedScore={submittedScore}
+        copy={leaderboardCopy}
       />
     </div>
   )

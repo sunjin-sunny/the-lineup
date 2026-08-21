@@ -2,6 +2,7 @@ import {
   POSE_GUIDE_CHARACTER,
   POSE_GUIDE_ENTRIES,
 } from '../../data/lineupCharacters'
+import type { LineupCopy } from '../../data/lineupCopy'
 
 const BASE = import.meta.env.BASE_URL
 // Same key visual used on the AI Wave Lab project-detail page for The
@@ -17,11 +18,18 @@ const KEY_VISUAL_SRC = `${BASE}images/the-lineup-key-visual.png`
 // The page's own "THE LINEUP" <h1> is rendered by LineupGame itself
 // (shown for every non-playing phase), so this component starts with the
 // concept tagline rather than repeating the title.
+// TOP TURN 13.0A: `copy` is the already-resolved LINEUP_COPY[language].intro
+// slice — this component stays language-agnostic, same as every other
+// piece of pre-resolved content it already received. Section headings
+// (HOW TO PLAY, KEYBOARD CONTROLS, TOUCH CONTROLS, KNOW YOUR SURFER) and
+// the CTA stay hardcoded English in both languages — they're brand
+// vocabulary, not explanatory copy.
 interface LineupIntroProps {
+  copy: LineupCopy['intro']
   onStart: () => void
 }
 
-function LineupIntro({ onStart }: LineupIntroProps) {
+function LineupIntro({ copy, onStart }: LineupIntroProps) {
   // Local alias: TypeScript only narrows a `poseGuideCharacter && (...)`
   // guard across the .map() closure below for a plain same-scope
   // `const` — an imported binding doesn't qualify for that narrowing,
@@ -30,13 +38,7 @@ function LineupIntro({ onStart }: LineupIntroProps) {
 
   return (
     <div className="lineup-intro">
-      <p className="lineup-intro__concept">
-        Read the wave.
-        <br />
-        Respect the lineup.
-        <br />
-        Pick your moment.
-      </p>
+      <p className="lineup-intro__concept">{copy.concept}</p>
 
       <div className="lineup-intro__layout">
         <img
@@ -51,16 +53,12 @@ function LineupIntro({ onStart }: LineupIntroProps) {
 
             <div className="lineup-intro__how-to-item">
               <p className="lineup-intro__how-to-heading">Read The Wave</p>
-              <p className="lineup-intro__how-to-text">
-                Watch the wave and the surfers around you.
-              </p>
+              <p className="lineup-intro__how-to-text">{copy.readTheWave}</p>
             </div>
 
             <div className="lineup-intro__how-to-item">
               <p className="lineup-intro__how-to-heading">Make The Call</p>
-              <p className="lineup-intro__how-to-text">
-                Choose LEFT, STOP, or RIGHT before the moment passes.
-              </p>
+              <p className="lineup-intro__how-to-text">{copy.makeTheCall}</p>
             </div>
 
             <div className="lineup-intro__how-to-item">
@@ -68,8 +66,7 @@ function LineupIntro({ onStart }: LineupIntroProps) {
                 Respect The Lineup
               </p>
               <p className="lineup-intro__how-to-text">
-                Priority surfers have the right of way. Paddle-out surfers
-                may leave your line clear.
+                {copy.respectTheLineup}
               </p>
             </div>
           </div>
@@ -106,16 +103,12 @@ function LineupIntro({ onStart }: LineupIntroProps) {
               </span>
             </div>
 
-            <p className="lineup-intro__controls-note">
-              You can also use the on-screen controls.
-            </p>
+            <p className="lineup-intro__controls-note">{copy.keyboardNote}</p>
           </div>
 
           <div className="lineup-intro__controls lineup-intro__controls--mobile">
             <p className="lineup-intro__section-title">Touch Controls</p>
-            <p className="lineup-intro__controls-note">
-              Use the on-screen: LEFT · STOP · RIGHT
-            </p>
+            <p className="lineup-intro__controls-note">{copy.touchNote}</p>
           </div>
         </div>
       </div>

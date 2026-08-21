@@ -76,6 +76,10 @@ interface LineupStageProps {
     keyboardTip?: string
   } | null
   showTutorialOutro: boolean
+  // TOP TURN 13.0A: the outro's own copy, resolved by LineupGame from
+  // LINEUP_COPY[language].tutorial.outro — Stage stays language-agnostic,
+  // same as every other piece of already-resolved text it receives.
+  tutorialOutroText: string
   hazardHint: string | null
 
   // result feedback
@@ -109,6 +113,7 @@ function LineupStage({
   onToggleSound,
   tutorialPanel,
   showTutorialOutro,
+  tutorialOutroText,
   hazardHint,
   feedback,
   controlsDisabled,
@@ -267,7 +272,7 @@ function LineupStage({
         {showTutorialOutro && (
           <div className="lineup-stage__tutorial-panel lineup-stage__tutorial-panel--outro">
             <p className="lineup-stage__tutorial-panel-title">
-              YOU’RE ON YOUR OWN
+              {tutorialOutroText}
             </p>
           </div>
         )}

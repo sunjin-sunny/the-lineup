@@ -1,11 +1,17 @@
 import type { LineupCharacter } from '../../data/lineupCharacters'
+import type { LineupCopy } from '../../data/lineupCopy'
 
 // TOP TURN 11.3A: extracted from LineupGame's `phase === 'ready'` JSX,
 // verbatim — presentational only. LineupGame keeps owning
 // selectedCharacter/nickname/tutorialCompleted and every one of these
 // callbacks (startSession/startTutorial/skipTutorial/change-surfer); this
 // component just renders the current selection and calls back up.
+// TOP TURN 13.0A: `copy` is LINEUP_COPY[language].ready — Start
+// Session/Start Tutorial/Play Tutorial/Skip Tutorial/Change Surfer stay
+// hardcoded English in both languages (brand vocabulary); only the
+// headline is localized.
 interface LineupReadyProps {
+  copy: LineupCopy['ready']
   character: LineupCharacter
   nickname: string
   tutorialCompleted: boolean
@@ -16,6 +22,7 @@ interface LineupReadyProps {
 }
 
 function LineupReady({
+  copy,
   character,
   nickname,
   tutorialCompleted,
@@ -36,7 +43,7 @@ function LineupReady({
 
       <p className="lineup-ready__nickname">{nickname}</p>
 
-      <p className="lineup-ready__headline">You’re in the lineup</p>
+      <p className="lineup-ready__headline">{copy.headline}</p>
 
       <div className="lineup-ready__actions">
         <button

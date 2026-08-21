@@ -10,6 +10,8 @@ import {
   POSE_GUIDE_CHARACTER,
   POSE_GUIDE_ENTRIES,
 } from '../data/lineupCharacters'
+import { LINEUP_COPY } from '../data/lineupCopy'
+import type { LineupLanguage } from '../data/lineupCopy'
 import { submitLineupScore, getTopLineupScores } from '../lib/lineupLeaderboard'
 import type { LineupScore } from '../lib/lineupLeaderboard'
 import {
@@ -60,6 +62,21 @@ function readSoundEnabled(): boolean {
   }
 }
 
+const LANGUAGE_STORAGE_KEY = 'lineupLanguage'
+
+// TOP TURN 13.0A: default KO on a fresh visit (no browser-language
+// detection — an explicit product decision, not an oversight), restore
+// whatever the player last chose otherwise. Same lazy-initializer +
+// try/catch shape as readSoundEnabled/readTutorialCompleted above.
+function readLanguage(): LineupLanguage {
+  try {
+    const stored = window.localStorage.getItem(LANGUAGE_STORAGE_KEY)
+    return stored === 'en' ? 'en' : 'ko'
+  } catch {
+    return 'ko'
+  }
+}
+
 // TOP TURN 13.0: 'intro' is the initial entry screen only — nothing ever
 // transitions back to it (see LineupIntro's onStart, the only thing that
 // ever leaves it). Try Again / Change Surfer / Exit Session continue to
@@ -79,37 +96,38 @@ interface TutorialWaveConfig {
   scenario: LineupScenario
   relationship: NpcRelationship
   title: string
-  instruction: string
 }
 
+// TOP TURN 13.0A: instruction copy moved out of here into
+// LINEUP_COPY[language].tutorial.steps (src/data/lineupCopy.ts), indexed
+// to match this array's order exactly — title stays English/unlocalized
+// (it's brand vocabulary, same in both languages), only the instruction
+// sentence needed a Korean counterpart, so it's the single source of
+// truth for that text instead of duplicating the English copy here too.
 const TUTORIAL_WAVES: TutorialWaveConfig[] = [
   {
     direction: 'right',
     scenario: 'clear',
     relationship: null,
     title: 'READ THE WAVE',
-    instruction: 'Tap RIGHT when the wave gets close.',
   },
   {
     direction: 'dump',
     scenario: 'clear',
     relationship: null,
     title: "DUMP = DON'T GO",
-    instruction: 'Press STOP.',
   },
   {
     direction: 'right',
     scenario: 'priority-surfer',
     relationship: 'npc-priority',
     title: 'PRIORITY',
-    instruction: 'Closest surfer to the peak goes first.',
   },
   {
     direction: 'right',
     scenario: 'paddle-out-surfer',
     relationship: 'blocking',
     title: 'CLEAR THE LINE',
-    instruction: "Don't take off into a surfer paddling out.",
   },
 ]
 
@@ -244,6 +262,11 @@ function LineupGame() {
   // phase-reactive ocean-ambience effect for the actual "begin only
   // after a user gesture" logic).
   const [soundEnabled, setSoundEnabled] = useState(readSoundEnabled)
+  // TOP TURN 13.0A: same lazy-initializer + localStorage pattern as
+  // soundEnabled above. Persisted immediately on change (see
+  // handleLanguageChange below) rather than via an effect, so a
+  // same-tick reload always reflects the exact language just picked.
+  const [language, setLanguage] = useState<LineupLanguage>(readLanguage)
   // TOP TURN 10.2: the wipeout screen's leaderboard. 'idle' before any run
   // has ended in a real wipeout this session; the submit-then-fetch effect
   // below is the only thing that ever moves it past 'idle'. `submittedScore`
@@ -966,6 +989,17 @@ function LineupGame() {
     }
   }
 
+  function handleLanguageChange(next: LineupLanguage) {
+    if (next === language) return
+    setLanguage(next)
+    try {
+      window.localStorage.setItem(LANGUAGE_STORAGE_KEY, next)
+    } catch {
+      // Storage unavailable — the switch still applies this session, it
+      // just won't be remembered next time.
+    }
+  }
+
   const selectedCharacter = LINEUP_CHARACTERS.find((c) => c.id === characterId)
   const npcCharacter = LINEUP_CHARACTERS.find((c) => c.id === npcCharacterId)
   // Local alias, not just a stylistic rename: TypeScript only narrows a
@@ -1015,11 +1049,13 @@ function LineupGame() {
   // currently has priority or whether the paddle-out surfer is actually
   // blocking. The player reads that from NPC position, same as a real
   // lineup; the hint just states the standing rule.
+  // TOP TURN 13.0A: text now comes from LINEUP_COPY[language].hazard —
+  // same two rules, just localized.
   const hazardHint =
     scenario === 'priority-surfer'
-      ? 'Priority: Closest To The Peak'
+      ? LINEUP_COPY[language].hazard.priority
       : scenario === 'paddle-out-surfer'
-        ? 'Paddle Out: Keep The Line Clear'
+        ? LINEUP_COPY[language].hazard.paddleOut
         : null
 
   // Describes the NPC's physical position/situation only — the same
@@ -1044,11 +1080,16 @@ function LineupGame() {
   // (see LineupIntro.tsx), so this is a single unobtrusive reminder, not
   // repeated on every step. LineupStage hides it on narrow viewports via
   // CSS (see .lineup-stage__tutorial-panel-keytip).
+  // TOP TURN 13.0A: title stays English (TUTORIAL_WAVES, unlocalized —
+  // brand vocabulary); instruction is looked up from
+  // LINEUP_COPY[language].tutorial.steps at the same index, the single
+  // source of truth for that text in either language. keyboardTip stays
+  // English in both languages per its own spec.
   const tutorialPanel =
     tutorialStep !== null
       ? {
           title: TUTORIAL_WAVES[tutorialStep].title,
-          instruction: TUTORIAL_WAVES[tutorialStep].instruction,
+          instruction: LINEUP_COPY[language].tutorial.steps[tutorialStep],
           keyboardTip:
             tutorialStep === 0 ? 'TIP — Keyboard: ← / SPACE / →' : undefined,
         }
@@ -1071,16 +1112,56 @@ function LineupGame() {
   return (
     <section className="lineup-game">
       <div className="container lineup-game__inner">
+        {/* TOP TURN 13.0A: the language toggle shares the outer h1's own
+            !isPlayingPhase visibility — 'playing' covers tutorial, the
+            pose guide, AND normal gameplay alike (there's no separate
+            phase to distinguish them), and LineupStage's fixed-box HUD
+            has no room for it without the redesign this turn explicitly
+            rules out. This is the documented fallback the spec itself
+            allows ("hide it while phase === 'playing'"). */}
+        {!isPlayingPhase && (
+          <div
+            className="lineup-language-toggle"
+            role="group"
+            aria-label="Language"
+          >
+            <button
+              type="button"
+              className={`lineup-language-toggle__button ${
+                language === 'ko' ? 'lineup-language-toggle__button--active' : ''
+              }`}
+              aria-pressed={language === 'ko'}
+              onClick={() => handleLanguageChange('ko')}
+            >
+              KO
+            </button>
+            <button
+              type="button"
+              className={`lineup-language-toggle__button ${
+                language === 'en' ? 'lineup-language-toggle__button--active' : ''
+              }`}
+              aria-pressed={language === 'en'}
+              onClick={() => handleLanguageChange('en')}
+            >
+              EN
+            </button>
+          </div>
+        )}
+
         {!isPlayingPhase && (
           <h1 className="lineup-game__title">THE LINEUP</h1>
         )}
 
         {phase === 'intro' && (
-          <LineupIntro onStart={() => setPhase('setup')} />
+          <LineupIntro
+            copy={LINEUP_COPY[language].intro}
+            onStart={() => setPhase('setup')}
+          />
         )}
 
         {phase === 'setup' && (
           <LineupCharacterSelect
+            copy={LINEUP_COPY[language].characterSelect}
             selectedCharacterId={characterId}
             onSelectCharacter={setCharacterId}
             nickname={nickname}
@@ -1093,6 +1174,7 @@ function LineupGame() {
 
         {phase === 'ready' && selectedCharacter && (
           <LineupReady
+            copy={LINEUP_COPY[language].ready}
             character={selectedCharacter}
             nickname={trimmedNickname}
             tutorialCompleted={tutorialCompleted}
@@ -1187,6 +1269,7 @@ function LineupGame() {
                 onToggleSound={toggleSound}
                 tutorialPanel={tutorialPanel}
                 showTutorialOutro={showTutorialOutro}
+                tutorialOutroText={LINEUP_COPY[language].tutorial.outro}
                 hazardHint={hazardHint}
                 feedback={feedback}
                 controlsDisabled={waveState !== 'incoming'}
@@ -1209,6 +1292,7 @@ function LineupGame() {
             leaderboardStatus={leaderboardStatus}
             leaderboardEntries={leaderboardEntries}
             submittedScore={submittedScore}
+            leaderboardCopy={LINEUP_COPY[language].leaderboard}
           />
         )}
       </div>

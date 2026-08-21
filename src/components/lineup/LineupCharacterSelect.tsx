@@ -1,4 +1,5 @@
 import { LINEUP_CHARACTERS } from '../../data/lineupCharacters'
+import type { LineupCopy } from '../../data/lineupCopy'
 
 // TOP TURN 11.3A: extracted from LineupGame's `phase === 'setup'` JSX,
 // verbatim — presentational only. LineupGame keeps owning characterId,
@@ -6,7 +7,12 @@ import { LINEUP_CHARACTERS } from '../../data/lineupCharacters'
 // this component just renders the current selection/input and calls
 // back up. LINEUP_CHARACTERS is imported directly (not passed as a
 // prop) since it's static data, not something the parent varies.
+// TOP TURN 13.0A: `copy` is LINEUP_COPY[language].characterSelect —
+// character names, SURFER XX tags, and "Enter The Lineup" stay hardcoded
+// English in both languages (brand vocabulary); only the explanatory
+// label/placeholder text is localized.
 interface LineupCharacterSelectProps {
+  copy: LineupCopy['characterSelect']
   selectedCharacterId: string | null
   onSelectCharacter: (id: string) => void
   nickname: string
@@ -17,6 +23,7 @@ interface LineupCharacterSelectProps {
 }
 
 function LineupCharacterSelect({
+  copy,
   selectedCharacterId,
   onSelectCharacter,
   nickname,
@@ -27,9 +34,7 @@ function LineupCharacterSelect({
 }: LineupCharacterSelectProps) {
   return (
     <>
-      <p className="lineup-game__label">
-        Choose your surfer and paddle out.
-      </p>
+      <p className="lineup-game__label">{copy.chooseSurfer}</p>
 
       <div
         className="lineup-character-grid"
@@ -86,7 +91,7 @@ function LineupCharacterSelect({
           className="lineup-nickname__label"
           htmlFor="lineup-nickname-input"
         >
-          Your Surf Name
+          {copy.nicknameLabel}
         </label>
 
         <input

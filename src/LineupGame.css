@@ -47,6 +47,51 @@
   color: var(--navy);
 }
 
+/* TOP TURN 13.0A: KO/EN language toggle — a compact two-button segmented
+   control, sized to content rather than full-width, using the same
+   border/radius/color tokens as the rest of the shell rather than a new
+   visual language. Shares the outer h1's own `!isPlayingPhase`
+   visibility (see LineupGame.tsx), so it never appears over the
+   gameplay stage/HUD. */
+.lineup-language-toggle {
+  display: inline-flex;
+  /* Explicit, not just relying on the parent's default: .lineup-game__inner
+     switches to `align-items: stretch` under 640px (for full-width
+     buttons like .lineup-game__start) — without this, the toggle would
+     stretch to the full container width on mobile instead of staying a
+     compact pill. */
+  align-self: flex-start;
+  margin-bottom: 12px;
+
+  border: 1px solid var(--ocean);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.lineup-language-toggle__button {
+  padding: 5px 14px;
+
+  background: var(--sand);
+  border: none;
+
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--navy-soft);
+  cursor: pointer;
+
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+.lineup-language-toggle__button:not(:last-child) {
+  border-right: 1px solid var(--ocean);
+}
+
+.lineup-language-toggle__button--active {
+  background: var(--ocean);
+  color: var(--sand);
+}
+
 .lineup-game__label {
   margin-top: 16px;
   font-size: clamp(17px, 1.7vw, 20px);
@@ -442,6 +487,10 @@
   font-size: clamp(16px, 1.8vw, 19px);
   line-height: 1.4;
   color: var(--navy-soft);
+  /* TOP TURN 13.0A: copy.concept embeds literal \n for its 3 lines
+     (KO and EN alike) — this renders those breaks without needing a
+     hardcoded <br/> per line in JSX. */
+  white-space: pre-line;
 }
 
 .lineup-intro__layout {
@@ -512,6 +561,10 @@
   font-size: 13px;
   line-height: 1.4;
   color: var(--navy-soft);
+  /* TOP TURN 13.0A: KO's Respect The Lineup copy embeds a literal \n
+     between its two rule sentences; EN's is a single line and is
+     unaffected. */
+  white-space: pre-line;
 }
 
 .lineup-intro__controls {
@@ -1345,6 +1398,10 @@
   margin-top: 12px;
   font-size: 13px;
   color: var(--gray);
+  /* TOP TURN 13.0A: copy.empty embeds a literal \n between its two
+     sentences (both languages) — replaces the previous hardcoded <br/>
+     with the same pre-line technique used elsewhere in this turn. */
+  white-space: pre-line;
 }
 
 .lineup-leaderboard__list {

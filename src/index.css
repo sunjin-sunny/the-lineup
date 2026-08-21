@@ -19,7 +19,13 @@
   --border: rgba(22, 40, 63, 0.14);
   --border-soft: rgba(22, 40, 63, 0.08);
 
-  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* TOP TURN 13.0A: Apple SD Gothic Neo / Malgun Gothic appended as
+     explicit Korean-capable fallbacks (both are pre-installed system
+     fonts on macOS/Windows respectively, not bundled here) — no font
+     download, just an explicit fallback ahead of the generic
+     sans-serif for the KO copy this turn adds. */
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Apple SD Gothic Neo',
+    'Malgun Gothic', sans-serif;
   --container-pad: clamp(20px, 5vw, 56px);
 
   font: 18px/1.5 var(--sans);
