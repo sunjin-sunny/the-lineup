@@ -1366,6 +1366,191 @@
   margin-top: 0;
 }
 
+/* TOP TURN 13.1: scoped rather than a global .text-link:disabled rule —
+   Change Surfer/other text-links elsewhere never disable, only this
+   button does (while a PNG export is in flight). */
+.lineup-wipeout__save-result:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.lineup-wipeout__save-error {
+  width: 100%;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--coral);
+}
+
+/* ---------- shareable result card (TOP TURN 13.1) ----------
+   The same DOM node is both displayed on-screen and captured by
+   html-to-image (see LineupWipeoutResult.tsx's handleSaveResult) — a
+   fixed pixel width (not vw/%-relative like the rest of this screen)
+   keeps both the on-screen size AND the exported PNG's intrinsic
+   resolution independent of viewport width, so a narrow mobile screen
+   never produces a shrunken saved image. `max-width: 100%` is only a
+   safety net for viewports narrower than the card itself. */
+.lineup-result-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  width: 320px;
+  max-width: 100%;
+  margin-top: 24px;
+  padding: 28px 20px 20px;
+
+  border: 1px solid var(--ocean);
+  border-radius: 16px;
+  background: var(--sand-deep);
+  text-align: center;
+}
+
+.lineup-result-card__brand {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--ocean);
+}
+
+.lineup-result-card__portrait {
+  display: block;
+  width: 96px;
+  aspect-ratio: 1 / 1;
+  margin-top: 16px;
+
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.lineup-result-card__nickname {
+  margin-top: 14px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--navy);
+}
+
+.lineup-result-card__stats {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--navy-soft);
+}
+
+.lineup-result-card__reason {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--gray);
+}
+
+.lineup-result-card__footer {
+  margin-top: 22px;
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  color: var(--gray-light);
+}
+
+/* ---------- export-only 9:16 result composition (TOP TURN 13.1A) ----------
+   Never shown on-screen — captured by html-to-image instead of
+   .lineup-result-card (see LineupResultCardExport.tsx / LineupWipeoutResult's
+   handleSaveResult). Fixed width/height (not vw/%-relative, no max-width
+   fallback) so this box always matches the `width`/`height` passed to
+   toPng() exactly, regardless of viewport — that exact match is what
+   avoids the foreignObject-clips-on-mismatch cropping bug from TOP TURN
+   13.1. The off-screen hiding lives ENTIRELY on the wrapper — never give
+   .lineup-result-export itself a `position` other than the static default,
+   since html-to-image's Chrome-138 workaround inlines every standard
+   computed style (including position/inset) onto the captured clone; see
+   LineupResultCardExport.tsx for the full writeup of the blank-PNG bug
+   that caused. */
+.lineup-result-export-offscreen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.lineup-result-export {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  width: 540px;
+  height: 960px;
+  box-sizing: border-box;
+  padding: 96px 48px;
+
+  background: var(--sand-deep);
+  text-align: center;
+}
+
+.lineup-result-export__content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  /* TOP TURN 13.1A: top-aligned (not centered) — flex:1 still reserves
+     the full remaining height so the footer stays pinned to the bottom
+     safe area, but stacking content from the top (rather than centering
+     the whole block) fills the 9:16 canvas intentionally instead of
+     leaving equal dead space above the brand AND below the reason. */
+  justify-content: flex-start;
+  min-height: 0;
+}
+
+.lineup-result-export__brand {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--ocean);
+}
+
+.lineup-result-export__portrait {
+  display: block;
+  width: 320px;
+  aspect-ratio: 1 / 1;
+  margin-top: 64px;
+
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.lineup-result-export__nickname {
+  margin-top: 56px;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  font-size: 46px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--navy);
+}
+
+.lineup-result-export__stats {
+  margin-top: 20px;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--navy-soft);
+}
+
+.lineup-result-export__reason {
+  margin-top: 14px;
+  max-width: 420px;
+  font-size: 22px;
+  color: var(--gray);
+}
+
+.lineup-result-export__footer {
+  margin-top: 40px;
+  font-size: 18px;
+  letter-spacing: 0.03em;
+  color: var(--gray-light);
+}
+
 /* ---------- wipeout-screen leaderboard (TOP TURN 10.2) ---------- */
 /* Extends the existing wipeout screen — same typography scale/colors as
    .lineup-wipeout__* above (uppercase eyebrow + coral/navy hierarchy),

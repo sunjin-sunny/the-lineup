@@ -1286,13 +1286,16 @@ function LineupGame() {
             character={selectedCharacter}
             nickname={trimmedNickname}
             rides={rides}
+            waveReached={waveNumber}
             reason={wipeoutReason}
+            language={language}
             onTryAgain={handleTryAgain}
             onChangeSurfer={handleChangeSurferFromWipeout}
             leaderboardStatus={leaderboardStatus}
             leaderboardEntries={leaderboardEntries}
             submittedScore={submittedScore}
             leaderboardCopy={LINEUP_COPY[language].leaderboard}
+            resultCopy={LINEUP_COPY[language].result}
           />
         )}
       </div>

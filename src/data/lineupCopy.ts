@@ -56,6 +56,17 @@ export interface LineupCopy {
     empty: string
     error: string
   }
+  // TOP TURN 13.1: the Save Result button's own transient states — the
+  // card's actual content (THE LINEUP, nickname, RIDES/WAVE, the reason
+  // text, the footer URL) is either brand vocabulary or raw run data
+  // with no per-language difference (see LineupResultCard.tsx), so
+  // "Save Result" itself stays hardcoded English like every other CTA
+  // in this game; only these two transient/fallback strings genuinely
+  // need translating.
+  result: {
+    saving: string
+    saveFailed: string
+  }
 }
 
 export const LINEUP_COPY: Record<LineupLanguage, LineupCopy> = {
@@ -94,6 +105,10 @@ export const LINEUP_COPY: Record<LineupLanguage, LineupCopy> = {
       empty: '아직 기록이 없어요.\n첫 번째 라이더가 되어보세요.',
       error: '지금은 라인업 기록을 불러올 수 없어요.',
     },
+    result: {
+      saving: '저장 중...',
+      saveFailed: '이미지를 저장하지 못했어요. 다시 시도해 주세요.',
+    },
   },
   en: {
     intro: {
@@ -129,6 +144,10 @@ export const LINEUP_COPY: Record<LineupLanguage, LineupCopy> = {
       loading: 'Loading Lineup...',
       empty: 'No Riders Yet.\nBe The First In The Lineup.',
       error: 'The Lineup Is Quiet Right Now.',
+    },
+    result: {
+      saving: 'Saving...',
+      saveFailed: "Couldn't save the image. Please try again.",
     },
   },
 }
