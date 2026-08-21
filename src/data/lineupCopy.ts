@@ -63,9 +63,19 @@ export interface LineupCopy {
   // "Save Result" itself stays hardcoded English like every other CTA
   // in this game; only these two transient/fallback strings genuinely
   // need translating.
+  // TOP TURN 13.2: challengeMessage is a function (not a plain string,
+  // unlike everything else in this file) because it's the one piece of
+  // copy that needs a run value — the player's ride count — interpolated
+  // with correct word order per language. "Compete With Friends" itself
+  // stays hardcoded English like every other CTA (see
+  // LineupWipeoutResult.tsx); only the transient share/copy feedback
+  // strings live here.
   result: {
     saving: string
     saveFailed: string
+    challengeMessage: (rides: number) => string
+    challengeCopied: string
+    challengeShareFailed: string
   }
 }
 
@@ -108,6 +118,10 @@ export const LINEUP_COPY: Record<LineupLanguage, LineupCopy> = {
     result: {
       saving: '저장 중...',
       saveFailed: '이미지를 저장하지 못했어요. 다시 시도해 주세요.',
+      challengeMessage: (rides) =>
+        `나는 THE LINEUP에서 ${rides}번 탔어 🌊\n내 기록 깰 수 있어?`,
+      challengeCopied: '도전 링크를 복사했어요! 🌊',
+      challengeShareFailed: '링크를 공유하지 못했어요. 다시 시도해 주세요.',
     },
   },
   en: {
@@ -148,6 +162,10 @@ export const LINEUP_COPY: Record<LineupLanguage, LineupCopy> = {
     result: {
       saving: 'Saving...',
       saveFailed: "Couldn't save the image. Please try again.",
+      challengeMessage: (rides) =>
+        `I got ${rides} rides in THE LINEUP 🌊\nCan you beat my score?`,
+      challengeCopied: 'Challenge link copied! 🌊',
+      challengeShareFailed: "Couldn't share the link. Please try again.",
     },
   },
 }

@@ -1353,12 +1353,22 @@
   color: var(--gray);
 }
 
+/* TOP TURN 13.2: final result-screen CTA hierarchy — Try Again (primary,
+   .project-cta--primary, unchanged styling) stacks above the Save
+   Result/Compete With Friends pair (secondary, bare .project-cta — an
+   existing outlined-button style already used elsewhere, e.g. the
+   pose-guide's Continue button, so reused rather than reinvented) which
+   stacks above Change Surfer (tertiary, .text-link, centered). Previously
+   all three actions were equal-weight items in one wrapped row; a plain
+   column now expresses that hierarchy at every viewport width without
+   needing separate mobile-only restructuring. */
 .lineup-wipeout__actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 20px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
 
+  width: 100%;
   margin-top: 24px;
 }
 
@@ -1366,19 +1376,55 @@
   margin-top: 0;
 }
 
-/* TOP TURN 13.1: scoped rather than a global .text-link:disabled rule —
-   Change Surfer/other text-links elsewhere never disable, only this
-   button does (while a PNG export is in flight). */
-.lineup-wipeout__save-result:disabled {
+.lineup-wipeout__secondary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.lineup-wipeout__secondary-action {
+  justify-content: center;
+  text-align: center;
+}
+
+/* TOP TURN 13.1: scoped rather than a global .project-cta:disabled rule —
+   this only applies while a PNG export/share or link share is in
+   flight. */
+.lineup-wipeout__secondary-action:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
 
-.lineup-wipeout__save-error {
+/* TOP TURN 13.2: .text-link is applied to plain <a> tags elsewhere in
+   this site (no native chrome to worry about), but this is a <button>,
+   and nothing in this codebase resets the browser's default button
+   border/background — without this override, Change Surfer would render
+   inside a visible native button box, reading with the same visual
+   weight as the secondary .project-cta buttons above it instead of as a
+   lighter tertiary action. Scoped to this one class, not to .text-link
+   itself, so Exit Session/Play Tutorial elsewhere (which already look
+   correct today) are untouched. Padding still gives it a practical tap
+   target beyond its visible underline-link size. */
+.lineup-wipeout__change-surfer {
+  align-self: center;
+  padding: 12px 20px;
+  border: none;
+  background: none;
+  appearance: none;
+}
+
+.lineup-wipeout__feedback {
   width: 100%;
   margin-top: 8px;
   font-size: 12px;
+}
+
+.lineup-wipeout__feedback--error {
   color: var(--coral);
+}
+
+.lineup-wipeout__feedback--success {
+  color: var(--ocean);
 }
 
 /* ---------- shareable result card (TOP TURN 13.1) ----------
@@ -1698,6 +1744,22 @@
 
   .lineup-wipeout__actions .lineup-game__start {
     width: 100%;
+    min-height: 56px;
+  }
+
+  /* TOP TURN 13.2: Save Result/Compete With Friends become equal-width,
+     comfortably tappable secondary buttons filling the row (flex-basis
+     140px means two of them, plus the row's gap, need ~290px to stay
+     side by side — narrower than that, they wrap onto their own lines
+     instead of shrinking below readable size, per this turn's spec). */
+  .lineup-wipeout__secondary-actions {
+    width: 100%;
+  }
+
+  .lineup-wipeout__secondary-action {
+    flex: 1 1 140px;
+    min-height: 56px;
+    font-size: 14px;
   }
 
   /* TOP TURN 10.2: tighter grid + smaller type on narrow screens so the

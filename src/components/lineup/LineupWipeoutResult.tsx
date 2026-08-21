@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toPng } from 'html-to-image'
 import LineupLeaderboard from './LineupLeaderboard'
 import LineupResultCard from './LineupResultCard'
@@ -28,6 +28,19 @@ import type { LineupScore } from '../../lib/lineupLeaderboard'
 // result card must reflect the player's own direct run data, never
 // leaderboard rank or the current-row highlight (a run outside the Top
 // 10 must still be able to save an image).
+// TOP TURN 13.2: establishes the final result-screen CTA hierarchy
+// (Try Again primary / Save Result + Compete With Friends secondary /
+// Change Surfer tertiary — see the CSS classes below and LineupGame.css)
+// and fixes Save Result on iOS, where a plain `<a download>` of a data
+// URL is silently a no-op (iOS Safari doesn't honor `download` for
+// triggering a save, and there's no Photos-library write path via a bare
+// anchor at all). Both Save Result and the new Compete With Friends CTA
+// now try `navigator.share` first (native share sheet — the only
+// reliable way to reach "Save Image" on iOS) and fall back to the
+// existing anchor-download / clipboard-copy behavior when unsupported.
+// The Result Card/export composition itself (LineupResultCard.tsx,
+// LineupResultCardExport.tsx, RESULT_EXPORT_WIDTH/HEIGHT/PIXEL_RATIO
+// below) is unchanged — locked per this turn's instructions.
 interface LineupWipeoutResultProps {
   character: LineupCharacter
   nickname: string
@@ -57,6 +70,20 @@ function buildResultFilename(nickname: string, rides: number): string {
       .replace(/[^a-z0-9가-힣]+/g, '-')
       .replace(/^-+|-+$/g, '') || 'surfer'
   return `the-lineup-${safeNickname}-${rides}-rides.png`
+}
+
+// TOP TURN 13.2: the plain public game URL Compete With Friends shares —
+// deliberately no query params/challenge token (see the top-of-file
+// note): a friend who opens this always lands on the normal Intro.
+const LINEUP_URL = 'https://sunjin-sunny.github.io/the-lineup/'
+
+// Converts the toPng() data URL into a File for navigator.share/
+// canShare's file-sharing path. fetch() on a data: URL never hits the
+// network — this is just the standard way to get a Blob out of one
+// without hand-rolling base64 decoding, and it works on iOS Safari.
+async function dataUrlToFile(dataUrl: string, filename: string): Promise<File> {
+  const blob = await (await fetch(dataUrl)).blob()
+  return new File([blob], filename, { type: 'image/png' })
 }
 
 // Matches .lineup-result-export's own background (see LineupGame.css) —
@@ -108,13 +135,33 @@ function LineupWipeoutResult({
   resultCopy,
 }: LineupWipeoutResultProps) {
   const exportCardRef = useRef<HTMLDivElement>(null)
-  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'error'>(
-    'idle',
-  )
+  const [saveState, setSaveState] = useState<'idle' | 'saving'>('idle')
+  const [competeState, setCompeteState] = useState<'idle' | 'sharing'>('idle')
+  // TOP TURN 13.2: one shared compact feedback slot for both result
+  // actions (per this turn's spec — a single mechanism, not one error
+  // paragraph per button). Auto-dismisses itself; see the effect below.
+  const [feedback, setFeedback] = useState<
+    { tone: 'success' | 'error'; text: string } | null
+  >(null)
+
+  useEffect(() => {
+    if (!feedback) return
+    const timer = window.setTimeout(() => setFeedback(null), 3200)
+    return () => window.clearTimeout(timer)
+  }, [feedback])
+
+  // AbortError means the player cancelled the native share sheet — that
+  // is not a failure, so both handlers below check for it explicitly and
+  // return to idle silently rather than falling through to the shared
+  // failure feedback.
+  function isShareAbort(error: unknown): boolean {
+    return error instanceof Error && error.name === 'AbortError'
+  }
 
   async function handleSaveResult() {
     if (!exportCardRef.current || saveState === 'saving') return
     setSaveState('saving')
+    setFeedback(null)
     try {
       const dataUrl = await toPng(exportCardRef.current, {
         pixelRatio: RESULT_EXPORT_PIXEL_RATIO,
@@ -124,16 +171,76 @@ function LineupWipeoutResult({
         cacheBust: true,
         includeStyleProperties: STANDARD_STYLE_PROPERTIES,
       })
+      const filename = buildResultFilename(nickname, rides)
+
+      // Native file sharing (the only reliable "save to Photos" path on
+      // iOS — see the top-of-file note) when the browser supports it.
+      if (
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function'
+      ) {
+        const file = await dataUrlToFile(dataUrl, filename)
+        if (navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file] })
+            setSaveState('idle')
+            return
+          } catch (shareError) {
+            if (isShareAbort(shareError)) {
+              setSaveState('idle')
+              return
+            }
+            throw shareError
+          }
+        }
+      }
+
+      // Fallback: desktop/unsupported-browser download, unchanged from
+      // TOP TURN 13.1.
       const link = document.createElement('a')
       link.href = dataUrl
-      link.download = buildResultFilename(nickname, rides)
+      link.download = filename
       link.click()
       setSaveState('idle')
     } catch (error) {
       // Non-secret, developer-facing only — never surfaced to the
       // player beyond the localized fallback message below.
-      console.error('[LineupResultCard] PNG export failed', error)
-      setSaveState('error')
+      console.error('[LineupResultCard] PNG export/share failed', error)
+      setSaveState('idle')
+      setFeedback({ tone: 'error', text: resultCopy.saveFailed })
+    }
+  }
+
+  async function handleCompete() {
+    if (competeState === 'sharing') return
+    setCompeteState('sharing')
+    setFeedback(null)
+    try {
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share({
+            text: resultCopy.challengeMessage(rides),
+            url: LINEUP_URL,
+          })
+          setCompeteState('idle')
+          return
+        } catch (shareError) {
+          if (isShareAbort(shareError)) {
+            setCompeteState('idle')
+            return
+          }
+          throw shareError
+        }
+      }
+
+      // Fallback: desktop/unsupported-browser clipboard copy.
+      await navigator.clipboard.writeText(LINEUP_URL)
+      setCompeteState('idle')
+      setFeedback({ tone: 'success', text: resultCopy.challengeCopied })
+    } catch (error) {
+      console.error('[LineupWipeoutResult] Compete share failed', error)
+      setCompeteState('idle')
+      setFeedback({ tone: 'error', text: resultCopy.challengeShareFailed })
     }
   }
 
@@ -184,22 +291,43 @@ function LineupWipeoutResult({
           Try Again
         </button>
 
+        <div className="lineup-wipeout__secondary-actions">
+          <button
+            type="button"
+            className="project-cta lineup-wipeout__secondary-action"
+            disabled={saveState === 'saving'}
+            onClick={handleSaveResult}
+          >
+            {saveState === 'saving' ? resultCopy.saving : 'Save Result'}
+          </button>
+
+          <button
+            type="button"
+            className="project-cta lineup-wipeout__secondary-action"
+            disabled={competeState === 'sharing'}
+            onClick={handleCompete}
+          >
+            Compete With Friends
+          </button>
+        </div>
+
         <button
           type="button"
-          className="text-link lineup-wipeout__save-result"
-          disabled={saveState === 'saving'}
-          onClick={handleSaveResult}
+          className="text-link lineup-wipeout__change-surfer"
+          onClick={onChangeSurfer}
         >
-          {saveState === 'saving' ? resultCopy.saving : 'Save Result'}
-        </button>
-
-        <button type="button" className="text-link" onClick={onChangeSurfer}>
           Change Surfer
         </button>
       </div>
 
-      {saveState === 'error' && (
-        <p className="lineup-wipeout__save-error">{resultCopy.saveFailed}</p>
+      {feedback && (
+        <p
+          className={`lineup-wipeout__feedback lineup-wipeout__feedback--${feedback.tone}`}
+          role="status"
+          aria-live="polite"
+        >
+          {feedback.text}
+        </p>
       )}
 
       {/* TOP TURN 10.2: extends the existing wipeout screen — not a
