@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { toPng } from 'html-to-image'
+import { toCanvas } from 'html-to-image'
 import LineupLeaderboard from './LineupLeaderboard'
 import LineupResultCard from './LineupResultCard'
 import LineupResultCardExport from './LineupResultCardExport'
@@ -51,21 +51,44 @@ import type { LineupScore } from '../../lib/lineupLeaderboard'
 // pointer) always gets a direct download and a real touchscreen (coarse
 // pointer) gets the native share sheet.
 // (2) Real iPhone QA showed the exported PNG rendered everything except
-// the surfer character. Root cause (verified by reading html-to-image's
-// own source, node_modules/html-to-image/lib/dataurl.js): when an
-// exported <img>'s src isn't already a data: URL, html-to-image tries to
-// re-fetch and inline it itself during SVG serialization
-// (embedImageNode → resourceToDataURL) — but that internal fetch is
-// wrapped in a try/catch that, on ANY failure, silently falls back to
-// `options.imagePlaceholder || ''` (we never set imagePlaceholder) and
-// only `console.warn`s; it never throws or rejects toPng(). That
-// produced exactly the observed symptom: a "successful" export with
-// `<img src="">` where the character should be, no error anywhere the
-// app could see. handleSaveResult now resolves the character sprite to
-// a data URL itself, sets it directly on the export <img>, and awaits
-// its decode() BEFORE calling toPng() — once the src is already a data:
-// URL, html-to-image's own isDataUrl() check skips that fetch path
-// entirely, so the export no longer depends on it succeeding at all.
+// the surfer character — TOP TURN 13.2B's addendum below corrects and
+// supersedes this paragraph's original fix, which turned out to only
+// address a DIFFERENT, desktop-reachable failure mode of the same
+// symptom, not the real iOS one.
+//
+// TOP TURN 13.2B: converting the sprite to a data URL and awaiting
+// decode() (13.2A) did not fix real iPhone hardware — the character was
+// still missing from the actual Photos-saved PNG. The real root cause is
+// a well-documented WebKit-specific bug, not an asset-loading problem:
+// html-to-image (like html2canvas/dom-to-image) works by serializing the
+// cloned DOM into an SVG `<foreignObject>`, loading that SVG as an
+// `Image()`, then `ctx.drawImage()`-ing that image onto a canvas. Safari/
+// WebKit's SVG rasterizer has a long-standing bug where RASTER `<img>`
+// elements nested inside a foreignObject fail to paint during this
+// SVG→canvas conversion step — text and CSS backgrounds (vector/paint
+// primitives) rasterize fine, which is exactly why every other element
+// (THE LINEUP, nickname, RIDES/WAVE, reason, footer) always rendered
+// correctly while only the character disappeared. This happens entirely
+// inside WebKit's own SVG decoder, after all of our JS has finished
+// running — no readiness check, decode() await, or data-URL conversion
+// in application code can fix it, because the image was already fully
+// loaded and decoded by the time WebKit fails to paint it.
+//
+// The fix removes the sprite from that fragile pathway entirely:
+// handleSaveResult now calls html-to-image's toCanvas() (not toPng()) to
+// rasterize everything EXCEPT a correctly-painted character (background/
+// text/borders are unaffected by the WebKit bug), then loads the sprite
+// via a plain `Image()` + `decode()` — a completely standard, universally
+// reliable primitive with no foreignObject involvement — and
+// `ctx.drawImage()`s it directly onto that same canvas at the portrait
+// element's own live-measured position (see drawSpriteContain below),
+// replicating `object-fit: contain` + `image-rendering: pixelated`
+// manually. Only then is the canvas converted to the final PNG data URL.
+// LineupResultCardExport.tsx itself needs no changes — the portrait
+// <img> still reserves its correct layout box (so surrounding spacing is
+// unaffected by whatever WebKit does or doesn't paint into it); its
+// `portraitRef` is now used only to measure that box's on-screen rect,
+// never to influence what pixels actually get drawn.
 interface LineupWipeoutResultProps {
   character: LineupCharacter
   nickname: string
@@ -102,35 +125,65 @@ function buildResultFilename(nickname: string, rides: number): string {
 // note): a friend who opens this always lands on the normal Intro.
 const LINEUP_URL = 'https://sunjin-sunny.github.io/the-lineup/'
 
-// Converts the toPng() data URL into a File for navigator.share/
-// canShare's file-sharing path. fetch() on a data: URL never hits the
-// network — this is just the standard way to get a Blob out of one
-// without hand-rolling base64 decoding, and it works on iOS Safari.
+// Converts the final export canvas's data URL into a File for
+// navigator.share/canShare's file-sharing path. fetch() on a data: URL
+// never hits the network — this is just the standard way to get a Blob
+// out of one without hand-rolling base64 decoding, and it works on iOS
+// Safari (this part was never the problem — see the top-of-file note).
 async function dataUrlToFile(dataUrl: string, filename: string): Promise<File> {
   const blob = await (await fetch(dataUrl)).blob()
   return new File([blob], filename, { type: 'image/png' })
 }
 
-// TOP TURN 13.2A: the same fetch→Blob→FileReader technique html-to-image
-// itself uses internally (see resourceToDataURL in
-// node_modules/html-to-image/lib/dataurl.js) to inline external images —
-// done explicitly here and awaited before toPng() runs, instead of
-// trusting html-to-image's own internal re-fetch during SVG
-// serialization to succeed. See the top-of-file note and
-// handleSaveResult for the full root-cause writeup.
-async function assetToDataUrl(url: string): Promise<string> {
-  const response = await fetch(url)
-  if (!response.ok) {
-    throw new Error(`Failed to fetch export asset: ${url} (${response.status})`)
-  }
-  const blob = await response.blob()
-  return await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onerror = () =>
-      reject(reader.error ?? new Error('FileReader failed to read export asset'))
-    reader.onloadend = () => resolve(reader.result as string)
-    reader.readAsDataURL(blob)
-  })
+// TOP TURN 13.2B: a plain Image() load + decode() — deliberately NOT
+// routed through html-to-image/SVG-foreignObject at all, since that
+// pipeline is the actual failure point on iOS (see the top-of-file
+// note). decode() resolves only once the image is fully loaded AND
+// decoded, or rejects on failure — a stronger, spec-guaranteed signal
+// than an onload listener, and exactly what we need before drawImage().
+async function loadImage(url: string): Promise<HTMLImageElement> {
+  const img = new Image()
+  img.src = url
+  await img.decode()
+  return img
+}
+
+interface DrawSpriteContainArgs {
+  ctx: CanvasRenderingContext2D
+  sprite: HTMLImageElement
+  cardRect: DOMRect
+  portraitRect: DOMRect
+  scale: number
+}
+
+// TOP TURN 13.2B: replicates the portrait <img>'s own CSS
+// (`object-fit: contain` + `image-rendering: pixelated`) as a manual
+// canvas drawImage() call. `cardRect`/`portraitRect` are LIVE
+// getBoundingClientRect() measurements (not hardcoded/duplicated
+// geometry from LineupGame.css), so the composited sprite always lands
+// exactly where the locked CSS layout already puts it and can never
+// silently drift out of sync with a future spacing tweak.
+function drawSpriteContain({
+  ctx,
+  sprite,
+  cardRect,
+  portraitRect,
+  scale,
+}: DrawSpriteContainArgs) {
+  const boxX = (portraitRect.left - cardRect.left) * scale
+  const boxY = (portraitRect.top - cardRect.top) * scale
+  const boxW = portraitRect.width * scale
+  const boxH = portraitRect.height * scale
+
+  const boxRatio = boxW / boxH
+  const imageRatio = sprite.naturalWidth / sprite.naturalHeight
+  const drawW = imageRatio > boxRatio ? boxW : boxH * imageRatio
+  const drawH = imageRatio > boxRatio ? boxW / imageRatio : boxH
+  const drawX = boxX + (boxW - drawW) / 2
+  const drawY = boxY + (boxH - drawH) / 2
+
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(sprite, drawX, drawY, drawW, drawH)
 }
 
 // TOP TURN 13.2A: `pointer: coarse` reflects the PRIMARY pointing
@@ -221,33 +274,26 @@ function LineupWipeoutResult({
   }
 
   async function handleSaveResult() {
-    if (!exportCardRef.current || saveState === 'saving') return
+    if (!exportCardRef.current || !exportPortraitRef.current || saveState === 'saving') {
+      return
+    }
     setSaveState('saving')
     setFeedback(null)
     try {
-      // TOP TURN 13.2A: resolve the character sprite to a data URL and
-      // wait for it to actually decode BEFORE calling toPng() — see the
-      // top-of-file note for why the export can no longer depend on
-      // html-to-image's own internal image re-fetch succeeding. A
-      // failure here throws straight into the catch below, which stops
-      // the export entirely rather than silently producing a
-      // character-less "success".
-      if (!exportPortraitRef.current) {
-        throw new Error('Export portrait image not mounted')
-      }
-      const portraitDataUrl = await assetToDataUrl(character.sprites.wipeout)
-      exportPortraitRef.current.src = portraitDataUrl
-      if (typeof exportPortraitRef.current.decode === 'function') {
-        await exportPortraitRef.current.decode()
-      }
-      if (!exportPortraitRef.current.naturalWidth) {
-        throw new Error('Export portrait image failed to decode (naturalWidth is 0)')
-      }
+      // TOP TURN 13.2B: load the sprite independently of html-to-image
+      // (see top-of-file note) — a failure here throws straight into the
+      // catch below, stopping the export entirely rather than silently
+      // producing a character-less "success".
+      const spriteImage = await loadImage(character.sprites.wipeout)
       if (document.fonts) {
         await document.fonts.ready
       }
 
-      const dataUrl = await toPng(exportCardRef.current, {
+      // html-to-image still rasterizes the background/text/borders
+      // correctly — only the character sprite is unreliable inside its
+      // foreignObject pipeline on iOS, so we take the raw canvas (not
+      // the final PNG) and composite the sprite onto it ourselves.
+      const canvas = await toCanvas(exportCardRef.current, {
         pixelRatio: RESULT_EXPORT_PIXEL_RATIO,
         width: RESULT_EXPORT_WIDTH,
         height: RESULT_EXPORT_HEIGHT,
@@ -255,6 +301,19 @@ function LineupWipeoutResult({
         cacheBust: true,
         includeStyleProperties: STANDARD_STYLE_PROPERTIES,
       })
+      const ctx = canvas.getContext('2d')
+      if (!ctx) {
+        throw new Error('Export canvas 2D context unavailable')
+      }
+      drawSpriteContain({
+        ctx,
+        sprite: spriteImage,
+        cardRect: exportCardRef.current.getBoundingClientRect(),
+        portraitRect: exportPortraitRef.current.getBoundingClientRect(),
+        scale: RESULT_EXPORT_PIXEL_RATIO,
+      })
+
+      const dataUrl = canvas.toDataURL('image/png')
       const filename = buildResultFilename(nickname, rides)
 
       // TOP TURN 13.2A: native file sharing only on a coarse (touch)
