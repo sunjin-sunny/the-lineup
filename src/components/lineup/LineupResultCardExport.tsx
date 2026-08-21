@@ -1,5 +1,19 @@
 import { forwardRef } from 'react'
+import type { Ref } from 'react'
 import type { LineupResultCardProps } from './LineupResultCard'
+
+// TOP TURN 13.2A: portraitRef gives LineupWipeoutResult imperative access
+// to the actual <img> DOM node so it can overwrite `.src` with a
+// pre-fetched data URL and await `.decode()` immediately before calling
+// toPng() — see handleSaveResult's root-cause comment in
+// LineupWipeoutResult.tsx for why the export can no longer trust
+// html-to-image's own internal image re-fetch. Passed as a plain prop
+// (not a second forwardRef) since a component can only forwardRef one
+// ref; attaching a ref object via a normal prop is the standard way to
+// reach a second internal node.
+export interface LineupResultCardExportProps extends LineupResultCardProps {
+  portraitRef: Ref<HTMLImageElement>
+}
 
 // TOP TURN 13.1A: a SEPARATE, fixed-size, off-screen composition captured
 // by html-to-image instead of the responsive on-screen `LineupResultCard`.
@@ -40,9 +54,9 @@ import type { LineupResultCardProps } from './LineupResultCard'
 // clipped to nothing, producing a blank PNG. A zero-size, overflow:hidden
 // wrapper hides the node from users without ever touching the captured
 // node's own `position`.
-const LineupResultCardExport = forwardRef<HTMLDivElement, LineupResultCardProps>(
+const LineupResultCardExport = forwardRef<HTMLDivElement, LineupResultCardExportProps>(
   function LineupResultCardExport(
-    { nickname, character, rides, waveReached, reason, language },
+    { nickname, character, rides, waveReached, reason, language, portraitRef },
     ref,
   ) {
     return (
@@ -52,6 +66,7 @@ const LineupResultCardExport = forwardRef<HTMLDivElement, LineupResultCardProps>
             <p className="lineup-result-export__brand">THE LINEUP</p>
 
             <img
+              ref={portraitRef}
               className="lineup-result-export__portrait"
               src={character.sprites.wipeout}
               alt=""

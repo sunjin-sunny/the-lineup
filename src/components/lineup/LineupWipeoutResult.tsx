@@ -41,6 +41,31 @@ import type { LineupScore } from '../../lib/lineupLeaderboard'
 // The Result Card/export composition itself (LineupResultCard.tsx,
 // LineupResultCardExport.tsx, RESULT_EXPORT_WIDTH/HEIGHT/PIXEL_RATIO
 // below) is unchanged — locked per this turn's instructions.
+// TOP TURN 13.2A: two real-device fixes on top of 13.2.
+// (1) Desktop macOS Chrome also implements navigator.share/canShare with
+// files, so Save Result was opening the native share sheet on desktop
+// too — nearly indistinguishable from Compete With Friends. File-share
+// *capability* alone was never a reliable "is this a phone" signal;
+// isCoarsePointerDevice() below gates the share path on the primary
+// input device's precision instead, so a MacBook trackpad/mouse (fine
+// pointer) always gets a direct download and a real touchscreen (coarse
+// pointer) gets the native share sheet.
+// (2) Real iPhone QA showed the exported PNG rendered everything except
+// the surfer character. Root cause (verified by reading html-to-image's
+// own source, node_modules/html-to-image/lib/dataurl.js): when an
+// exported <img>'s src isn't already a data: URL, html-to-image tries to
+// re-fetch and inline it itself during SVG serialization
+// (embedImageNode → resourceToDataURL) — but that internal fetch is
+// wrapped in a try/catch that, on ANY failure, silently falls back to
+// `options.imagePlaceholder || ''` (we never set imagePlaceholder) and
+// only `console.warn`s; it never throws or rejects toPng(). That
+// produced exactly the observed symptom: a "successful" export with
+// `<img src="">` where the character should be, no error anywhere the
+// app could see. handleSaveResult now resolves the character sprite to
+// a data URL itself, sets it directly on the export <img>, and awaits
+// its decode() BEFORE calling toPng() — once the src is already a data:
+// URL, html-to-image's own isDataUrl() check skips that fetch path
+// entirely, so the export no longer depends on it succeeding at all.
 interface LineupWipeoutResultProps {
   character: LineupCharacter
   nickname: string
@@ -84,6 +109,42 @@ const LINEUP_URL = 'https://sunjin-sunny.github.io/the-lineup/'
 async function dataUrlToFile(dataUrl: string, filename: string): Promise<File> {
   const blob = await (await fetch(dataUrl)).blob()
   return new File([blob], filename, { type: 'image/png' })
+}
+
+// TOP TURN 13.2A: the same fetch→Blob→FileReader technique html-to-image
+// itself uses internally (see resourceToDataURL in
+// node_modules/html-to-image/lib/dataurl.js) to inline external images —
+// done explicitly here and awaited before toPng() runs, instead of
+// trusting html-to-image's own internal re-fetch during SVG
+// serialization to succeed. See the top-of-file note and
+// handleSaveResult for the full root-cause writeup.
+async function assetToDataUrl(url: string): Promise<string> {
+  const response = await fetch(url)
+  if (!response.ok) {
+    throw new Error(`Failed to fetch export asset: ${url} (${response.status})`)
+  }
+  const blob = await response.blob()
+  return await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () =>
+      reject(reader.error ?? new Error('FileReader failed to read export asset'))
+    reader.onloadend = () => resolve(reader.result as string)
+    reader.readAsDataURL(blob)
+  })
+}
+
+// TOP TURN 13.2A: `pointer: coarse` reflects the PRIMARY pointing
+// device's precision — a mouse/trackpad is `fine`, a touchscreen is
+// `coarse`. Deliberately not UA/platform sniffing (brittle, easy to spoof
+// and drift out of date) and not file-share capability alone (macOS
+// Chrome supports navigator.share/canShare with files too — see the
+// top-of-file note on why that alone isn't a reliable "is this mobile"
+// signal).
+function isCoarsePointerDevice(): boolean {
+  return (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches
+  )
 }
 
 // Matches .lineup-result-export's own background (see LineupGame.css) —
@@ -135,6 +196,7 @@ function LineupWipeoutResult({
   resultCopy,
 }: LineupWipeoutResultProps) {
   const exportCardRef = useRef<HTMLDivElement>(null)
+  const exportPortraitRef = useRef<HTMLImageElement>(null)
   const [saveState, setSaveState] = useState<'idle' | 'saving'>('idle')
   const [competeState, setCompeteState] = useState<'idle' | 'sharing'>('idle')
   // TOP TURN 13.2: one shared compact feedback slot for both result
@@ -163,6 +225,28 @@ function LineupWipeoutResult({
     setSaveState('saving')
     setFeedback(null)
     try {
+      // TOP TURN 13.2A: resolve the character sprite to a data URL and
+      // wait for it to actually decode BEFORE calling toPng() — see the
+      // top-of-file note for why the export can no longer depend on
+      // html-to-image's own internal image re-fetch succeeding. A
+      // failure here throws straight into the catch below, which stops
+      // the export entirely rather than silently producing a
+      // character-less "success".
+      if (!exportPortraitRef.current) {
+        throw new Error('Export portrait image not mounted')
+      }
+      const portraitDataUrl = await assetToDataUrl(character.sprites.wipeout)
+      exportPortraitRef.current.src = portraitDataUrl
+      if (typeof exportPortraitRef.current.decode === 'function') {
+        await exportPortraitRef.current.decode()
+      }
+      if (!exportPortraitRef.current.naturalWidth) {
+        throw new Error('Export portrait image failed to decode (naturalWidth is 0)')
+      }
+      if (document.fonts) {
+        await document.fonts.ready
+      }
+
       const dataUrl = await toPng(exportCardRef.current, {
         pixelRatio: RESULT_EXPORT_PIXEL_RATIO,
         width: RESULT_EXPORT_WIDTH,
@@ -173,9 +257,12 @@ function LineupWipeoutResult({
       })
       const filename = buildResultFilename(nickname, rides)
 
-      // Native file sharing (the only reliable "save to Photos" path on
-      // iOS — see the top-of-file note) when the browser supports it.
+      // TOP TURN 13.2A: native file sharing only on a coarse (touch)
+      // primary pointer — see isCoarsePointerDevice's own comment for why
+      // file-share capability alone isn't enough. A desktop mouse/
+      // trackpad always falls through to the direct download below.
       if (
+        isCoarsePointerDevice() &&
         typeof navigator.share === 'function' &&
         typeof navigator.canShare === 'function'
       ) {
@@ -195,8 +282,8 @@ function LineupWipeoutResult({
         }
       }
 
-      // Fallback: desktop/unsupported-browser download, unchanged from
-      // TOP TURN 13.1.
+      // Desktop (or a touch device without file-share support): direct
+      // download, unchanged from TOP TURN 13.1.
       const link = document.createElement('a')
       link.href = dataUrl
       link.download = filename
@@ -274,6 +361,7 @@ function LineupWipeoutResult({
           LineupResultCardExport.tsx / RESULT_EXPORT_WIDTH/HEIGHT above. */}
       <LineupResultCardExport
         ref={exportCardRef}
+        portraitRef={exportPortraitRef}
         nickname={nickname}
         character={character}
         rides={rides}
