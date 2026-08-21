@@ -90,3 +90,33 @@ export const LINEUP_CHARACTERS: LineupCharacter[] = [
     },
   },
 ]
+
+// TOP TURN 09: the "KNOW YOUR SURFER" pose guide always uses SURFER 01
+// (LUA) as the example, regardless of who the player picked — a fixed
+// id lookup rather than `selectedCharacter`, computed once at module
+// load since LINEUP_CHARACTERS is static.
+export const POSE_GUIDE_CHARACTER = LINEUP_CHARACTERS.find(
+  (c) => c.id === 'surfer01',
+)
+
+export interface PoseGuideEntry {
+  spriteKey: keyof LineupCharacterSprites
+  label: string
+  caption: string
+}
+
+// Order matters for layout, not just teaching sequence: PADDLE and
+// PADDLE OUT are adjacent here so they stay adjacent in the rendered
+// grid (see .lineup-pose-guide__grid in LineupGame.css) — the two poses
+// players most often confuse during gameplay.
+// TOP TURN 13.0: moved here from LineupGame.tsx (still exported under the
+// same names) so LineupIntro.tsx's compact pose preview can reuse the
+// exact same data/assets without a circular import back into
+// LineupGame.tsx.
+export const POSE_GUIDE_ENTRIES: PoseGuideEntry[] = [
+  { spriteKey: 'wait', label: 'WAIT', caption: 'WATCH THE LINEUP' },
+  { spriteKey: 'paddle', label: 'PADDLE', caption: 'GOING FOR THE WAVE' },
+  { spriteKey: 'paddleout', label: 'PADDLE OUT', caption: 'HEADING BACK OUT' },
+  { spriteKey: 'ride', label: 'RIDE', caption: 'CLEAN TAKEOFF' },
+  { spriteKey: 'wipeout', label: 'WIPEOUT', caption: 'BAD CALL' },
+]

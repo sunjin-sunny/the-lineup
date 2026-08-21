@@ -67,7 +67,14 @@ interface LineupStageProps {
   // this already-computed { title, instruction } pair (or null) rather
   // than Stage importing TUTORIAL_WAVES itself, so Stage never needs to
   // know tutorial content lives in a lookup table indexed by step.
-  tutorialPanel: { title: string; instruction: string } | null
+  // TOP TURN 13.0: keyboardTip is optional and only ever set on the
+  // first tutorial step (see LineupGame.tsx) — Stage just renders it
+  // when present, it doesn't decide when that is.
+  tutorialPanel: {
+    title: string
+    instruction: string
+    keyboardTip?: string
+  } | null
   showTutorialOutro: boolean
   hazardHint: string | null
 
@@ -249,6 +256,11 @@ function LineupStage({
             <p className="lineup-stage__tutorial-panel-instruction">
               {tutorialPanel.instruction}
             </p>
+            {tutorialPanel.keyboardTip && (
+              <p className="lineup-stage__tutorial-panel-keytip">
+                {tutorialPanel.keyboardTip}
+              </p>
+            )}
           </div>
         )}
 

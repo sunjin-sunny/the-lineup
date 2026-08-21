@@ -422,6 +422,262 @@
   }
 }
 
+/* ---------- intro screen (TOP TURN 13.0) ----------
+   The entry screen shown once, before Character Select — see
+   LineupIntro.tsx / phase 'intro' in LineupGame.tsx. Mobile-first, same
+   convention as the pose guide above: unprefixed rules are the mobile
+   layout, the `min-width: 641px` block below is the desktop override.
+   Reuses `.project-cta`/existing tokens throughout rather than
+   introducing a new visual language. */
+.lineup-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+
+  width: 100%;
+  margin-top: clamp(16px, 3vw, 24px);
+}
+
+.lineup-intro__concept {
+  font-size: clamp(16px, 1.8vw, 19px);
+  line-height: 1.4;
+  color: var(--navy-soft);
+}
+
+.lineup-intro__layout {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+
+  width: 100%;
+  margin-top: clamp(20px, 3vw, 28px);
+}
+
+/* TOP TURN 12.1's key visual (public/images/the-lineup-key-visual.png,
+   same source as AI Wave Lab's WAVE 002 project-detail hero) is ~5/4 —
+   matching that ratio here means `contain` fills the box edge-to-edge
+   with no letterboxing AND no cropping, so the artwork is never sliced
+   the way a stricter `cover` treatment would risk. */
+.lineup-intro__visual {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  aspect-ratio: 5 / 4;
+
+  border: 1px solid var(--ocean);
+  border-radius: 12px;
+
+  background-color: var(--sand-deep);
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.lineup-intro__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+
+  width: 100%;
+}
+
+.lineup-intro__section-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ocean);
+}
+
+.lineup-intro__how-to {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lineup-intro__how-to-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lineup-intro__how-to-heading {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--navy);
+}
+
+.lineup-intro__how-to-text {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--navy-soft);
+}
+
+.lineup-intro__controls {
+  padding: 12px 14px;
+
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--sand-deep);
+}
+
+/* Two mutually-exclusive control explanations (desktop keyboard vs.
+   mobile touch) — both always render (see LineupIntro.tsx), CSS alone
+   decides which one is visible, matching the rest of the game's
+   viewport-width-based mobile/desktop treatment rather than JS device
+   detection. */
+.lineup-intro__controls--desktop {
+  display: none;
+}
+
+.lineup-intro__controls--mobile {
+  display: block;
+}
+
+.lineup-intro__keys {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  margin-top: 10px;
+}
+
+.lineup-intro__key-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--navy);
+}
+
+/* Simple CSS keycap — not the only explanation of the control (the
+   LEFT/STOP/RIGHT text sits right next to it), just a visual aid. */
+.lineup-intro__keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 26px;
+  padding: 4px 7px;
+
+  border: 1px solid var(--navy-soft);
+  border-bottom-width: 3px;
+  border-radius: 5px;
+
+  background: var(--sand);
+  box-shadow: 0 1px 0 var(--border);
+
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.lineup-intro__keycap--wide {
+  min-width: 56px;
+}
+
+.lineup-intro__controls-note {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--gray-light);
+}
+
+.lineup-intro__poses {
+  width: 100%;
+  margin-top: clamp(20px, 3vw, 28px);
+}
+
+/* Compact preview strip, not the full tutorial pose-guide overlay —
+   deliberately smaller sprites/labels, no captions, and never shown
+   full-screen. Same 3-columns-mobile/5-columns-desktop technique as
+   .lineup-pose-guide__grid above, but without the WAIT/PADDLE pairing
+   logic that overlay needs — this is just a compact reference strip. */
+.lineup-intro__poses-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+
+  margin-top: 10px;
+}
+
+.lineup-intro__pose {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  padding: 6px;
+
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--sand-deep);
+  text-align: center;
+}
+
+.lineup-intro__pose-sprite {
+  display: block;
+  width: 100%;
+  max-width: 64px;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.lineup-intro__pose-label {
+  margin-top: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--navy-soft);
+}
+
+.lineup-intro__cta {
+  margin-top: clamp(24px, 4vw, 32px);
+}
+
+@media (min-width: 641px) {
+  .lineup-intro__layout {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 32px;
+  }
+
+  .lineup-intro__visual {
+    flex: 0 0 auto;
+    width: clamp(220px, 26vw, 300px);
+  }
+
+  .lineup-intro__panel {
+    flex-direction: row;
+    gap: 32px;
+  }
+
+  .lineup-intro__how-to {
+    flex: 1 1 auto;
+  }
+
+  .lineup-intro__controls {
+    flex: 0 0 auto;
+    width: 220px;
+  }
+
+  .lineup-intro__controls--desktop {
+    display: block;
+  }
+
+  .lineup-intro__controls--mobile {
+    display: none;
+  }
+
+  .lineup-intro__poses-grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
 .lineup-stage {
   position: relative;
   display: flex;
@@ -570,6 +826,26 @@
   font-size: 11px;
   font-weight: 500;
   color: var(--navy-soft);
+}
+
+/* TOP TURN 13.0: a single unobtrusive reminder, only ever rendered on
+   the first tutorial step (see LineupGame.tsx's tutorialPanel). Hidden
+   on narrow viewports — Intro's own "Touch Controls" section is the
+   mobile equivalent, and there's no physical keyboard to reference
+   there. */
+.lineup-stage__tutorial-panel-keytip {
+  margin-top: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ocean-deep);
+  opacity: 0.75;
+}
+
+@media (max-width: 640px) {
+  .lineup-stage__tutorial-panel-keytip {
+    display: none;
+  }
 }
 
 .lineup-stage__tutorial-panel--outro {

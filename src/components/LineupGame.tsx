@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import '../LineupGame.css'
 import LineupCharacterSelect from './lineup/LineupCharacterSelect'
+import LineupIntro from './lineup/LineupIntro'
 import LineupReady from './lineup/LineupReady'
 import LineupStage from './lineup/LineupStage'
 import LineupWipeoutResult from './lineup/LineupWipeoutResult'
-import { LINEUP_CHARACTERS } from '../data/lineupCharacters'
-import type { LineupCharacterSprites } from '../data/lineupCharacters'
+import {
+  LINEUP_CHARACTERS,
+  POSE_GUIDE_CHARACTER,
+  POSE_GUIDE_ENTRIES,
+} from '../data/lineupCharacters'
 import { submitLineupScore, getTopLineupScores } from '../lib/lineupLeaderboard'
 import type { LineupScore } from '../lib/lineupLeaderboard'
 import {
@@ -56,7 +60,11 @@ function readSoundEnabled(): boolean {
   }
 }
 
-type Phase = 'setup' | 'ready' | 'playing' | 'wipeout'
+// TOP TURN 13.0: 'intro' is the initial entry screen only — nothing ever
+// transitions back to it (see LineupIntro's onStart, the only thing that
+// ever leaves it). Try Again / Change Surfer / Exit Session continue to
+// resolve to 'setup'/'ready' exactly as before.
+type Phase = 'intro' | 'setup' | 'ready' | 'playing' | 'wipeout'
 
 // TOP TURN 08: the first-run tutorial is four FIXED waves — not a
 // separate engine, just fixed (direction, scenario, relationship) inputs
@@ -119,30 +127,6 @@ function readTutorialCompleted(): boolean {
     return false
   }
 }
-
-// TOP TURN 09: the "KNOW YOUR SURFER" pose guide always uses SURFER 01
-// (LUA) as the example, regardless of who the player picked — a fixed
-// id lookup rather than `selectedCharacter`, computed once at module
-// load since LINEUP_CHARACTERS is static.
-const POSE_GUIDE_CHARACTER = LINEUP_CHARACTERS.find((c) => c.id === 'surfer01')
-
-interface PoseGuideEntry {
-  spriteKey: keyof LineupCharacterSprites
-  label: string
-  caption: string
-}
-
-// Order matters for layout, not just teaching sequence: PADDLE and
-// PADDLE OUT are adjacent here so they stay adjacent in the rendered
-// grid (see .lineup-pose-guide__grid in App.css) — the two poses players
-// most often confuse during gameplay.
-const POSE_GUIDE_ENTRIES: PoseGuideEntry[] = [
-  { spriteKey: 'wait', label: 'WAIT', caption: 'WATCH THE LINEUP' },
-  { spriteKey: 'paddle', label: 'PADDLE', caption: 'GOING FOR THE WAVE' },
-  { spriteKey: 'paddleout', label: 'PADDLE OUT', caption: 'HEADING BACK OUT' },
-  { spriteKey: 'ride', label: 'RIDE', caption: 'CLEAN TAKEOFF' },
-  { spriteKey: 'wipeout', label: 'WIPEOUT', caption: 'BAD CALL' },
-]
 
 const RESULT_DISPLAY_MS = 1100 // how long feedback + ride/wipeout sprite shows before advancing
 // How long the player (and, during a priority scenario, the NPC — see
@@ -216,7 +200,7 @@ function LineupGame() {
   // Local, component-scoped state — deliberately not lifted or wrapped in
   // a reducer/context. `phase` is the seam later TOP TURNs extend (e.g. a
   // shared leaderboard phase) without rewriting this file.
-  const [phase, setPhase] = useState<Phase>('setup')
+  const [phase, setPhase] = useState<Phase>('intro')
   const [characterId, setCharacterId] = useState<string | null>(null)
   const [nickname, setNickname] = useState('')
   const [waveDirection, setWaveDirection] = useState<WaveDirection>('left')
@@ -984,6 +968,12 @@ function LineupGame() {
 
   const selectedCharacter = LINEUP_CHARACTERS.find((c) => c.id === characterId)
   const npcCharacter = LINEUP_CHARACTERS.find((c) => c.id === npcCharacterId)
+  // Local alias, not just a stylistic rename: TypeScript only narrows a
+  // `poseGuideCharacter && (...)` guard across the .map() closure below
+  // for a plain same-scope `const` — an imported binding doesn't qualify,
+  // even though it's exactly as immutable. See LineupIntro.tsx for the
+  // identical alias, needed for the identical reason.
+  const poseGuideCharacter = POSE_GUIDE_CHARACTER
   const trimmedNickname = nickname.trim()
   const canEnter = Boolean(selectedCharacter) && trimmedNickname.length > 0
 
@@ -1049,11 +1039,18 @@ function LineupGame() {
   // LineupStage's tutorial panel renders, so Stage never needs to import
   // TUTORIAL_WAVES itself — it only renders whatever content the parent
   // decided is current, same as every other piece of stage state.
+  // TOP TURN 13.0: keyboardTip is set only on the first tutorial step —
+  // the Intro screen is the primary place keyboard controls are taught
+  // (see LineupIntro.tsx), so this is a single unobtrusive reminder, not
+  // repeated on every step. LineupStage hides it on narrow viewports via
+  // CSS (see .lineup-stage__tutorial-panel-keytip).
   const tutorialPanel =
     tutorialStep !== null
       ? {
           title: TUTORIAL_WAVES[tutorialStep].title,
           instruction: TUTORIAL_WAVES[tutorialStep].instruction,
+          keyboardTip:
+            tutorialStep === 0 ? 'TIP — Keyboard: ← / SPACE / →' : undefined,
         }
       : null
 
@@ -1076,6 +1073,10 @@ function LineupGame() {
       <div className="container lineup-game__inner">
         {!isPlayingPhase && (
           <h1 className="lineup-game__title">THE LINEUP</h1>
+        )}
+
+        {phase === 'intro' && (
+          <LineupIntro onStart={() => setPhase('setup')} />
         )}
 
         {phase === 'setup' && (
@@ -1126,7 +1127,7 @@ function LineupGame() {
                 existing tutorial flow (same phase, same tutorialStep
                 state machine — see advanceTutorial/handlePoseGuideContinue)
                 and never shown during normal (non-tutorial) gameplay. */}
-            {showPoseGuide && selectedCharacter && POSE_GUIDE_CHARACTER && (
+            {showPoseGuide && selectedCharacter && poseGuideCharacter && (
               <div className="lineup-pose-guide">
                 <p className="lineup-pose-guide__title">KNOW YOUR SURFER</p>
                 <p className="lineup-pose-guide__subtitle">
@@ -1141,8 +1142,8 @@ function LineupGame() {
                     >
                       <img
                         className="lineup-pose-guide__sprite"
-                        src={POSE_GUIDE_CHARACTER.sprites[entry.spriteKey]}
-                        alt={`${POSE_GUIDE_CHARACTER.name} — ${entry.label}`}
+                        src={poseGuideCharacter.sprites[entry.spriteKey]}
+                        alt={`${poseGuideCharacter.name} — ${entry.label}`}
                       />
                       <p className="lineup-pose-guide__label">
                         {entry.label}
