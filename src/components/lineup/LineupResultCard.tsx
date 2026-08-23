@@ -1,6 +1,7 @@
 import { forwardRef } from 'react'
 import type { LineupCharacter } from '../../data/lineupCharacters'
 import type { LineupLanguage } from '../../data/lineupCopy'
+import { LINEUP_PUBLIC_URL_DISPLAY } from '../../data/lineupConfig'
 
 // TOP TURN 13.1: the shareable result card shown on the wipeout screen —
 // presentational only, and deliberately built from the same plain run
@@ -52,7 +53,7 @@ const LineupResultCard = forwardRef<HTMLDivElement, LineupResultCardProps>(
         <p className="lineup-result-card__reason">{reason}</p>
 
         <p className="lineup-result-card__footer">
-          sunjin-sunny.github.io/the-lineup/
+          {LINEUP_PUBLIC_URL_DISPLAY}
         </p>
       </div>
     )

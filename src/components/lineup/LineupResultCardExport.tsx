@@ -1,6 +1,7 @@
 import { forwardRef } from 'react'
 import type { Ref } from 'react'
 import type { LineupResultCardProps } from './LineupResultCard'
+import { LINEUP_PUBLIC_URL_DISPLAY } from '../../data/lineupConfig'
 
 // TOP TURN 13.2A: portraitRef gives LineupWipeoutResult imperative access
 // to the actual <img> DOM node so it can overwrite `.src` with a
@@ -82,7 +83,7 @@ const LineupResultCardExport = forwardRef<HTMLDivElement, LineupResultCardExport
           </div>
 
           <p className="lineup-result-export__footer">
-            sunjin-sunny.github.io/the-lineup/
+            {LINEUP_PUBLIC_URL_DISPLAY}
           </p>
         </div>
       </div>

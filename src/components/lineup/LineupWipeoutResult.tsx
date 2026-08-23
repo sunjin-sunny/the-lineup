@@ -5,6 +5,7 @@ import LineupResultCard from './LineupResultCard'
 import LineupResultCardExport from './LineupResultCardExport'
 import type { LineupCharacter } from '../../data/lineupCharacters'
 import type { LineupCopy, LineupLanguage } from '../../data/lineupCopy'
+import { LINEUP_PUBLIC_URL } from '../../data/lineupConfig'
 import type { LineupScore } from '../../lib/lineupLeaderboard'
 
 // TOP TURN 11.3D: extracted from LineupGame's `phase === 'wipeout'` JSX,
@@ -123,7 +124,10 @@ function buildResultFilename(nickname: string, rides: number): string {
 // TOP TURN 13.2: the plain public game URL Compete With Friends shares —
 // deliberately no query params/challenge token (see the top-of-file
 // note): a friend who opens this always lands on the normal Intro.
-const LINEUP_URL = 'https://sunjin-sunny.github.io/the-lineup/'
+// TOP TURN 14.1: sourced from lineupConfig's single canonical public URL
+// (Vercel is now the official/shared deployment) instead of a local
+// hardcoded constant.
+const LINEUP_URL = LINEUP_PUBLIC_URL
 
 // Converts the final export canvas's data URL into a File for
 // navigator.share/canShare's file-sharing path. fetch() on a data: URL
